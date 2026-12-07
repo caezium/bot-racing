@@ -1,0 +1,26 @@
+# Quarry Hairpins - an original technical circuit with tight hairpins. Units: metres.
+name = Quarry Hairpins
+width = 12
+points
+0 0
+120 0
+170 20
+180 60
+150 90
+100 85
+70 110
+80 150
+130 170
+200 160
+240 190
+230 240
+170 260
+60 260
+-20 240
+-60 200
+-50 150
+-10 130
+-20 90
+-60 70
+-70 30
+-40 5

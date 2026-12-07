@@ -1,0 +1,6 @@
+/build/
+/dist/
+.DS_Store
+*.log
+# Compiled copies inside training history are rebuildable; best/classes is kept so the game can load it.
+/drivers/*/history/*/classes/

@@ -1,0 +1,22 @@
+# Harbor Loop - an original fast circuit: long straights, a sweeping right-hander,
+# a chicane and one tight hairpin. Units: metres. Points are listed in driving order.
+name = Harbor Loop
+width = 14
+points
+0 0
+100 0
+200 0
+260 15
+285 60
+270 110
+225 130
+175 125
+140 140
+120 180
+80 205
+-20 205
+-90 195
+-130 150
+-135 90
+-110 40
+-60 8
