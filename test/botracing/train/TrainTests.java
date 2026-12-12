@@ -69,7 +69,7 @@ public final class TrainTests {
         String meta = Files.readString(dir.resolve("best/meta.properties"), StandardCharsets.UTF_8);
         check(meta.contains("round=7") && meta.contains("validated=true"), meta);
         List<DriverEntry> trained = DriverRegistry.trained(drivers);
-        check(trained.size() == 1 && trained.get(0).displayName().startsWith("Blaze"), "registry lists the trained driver: " + trained);
+        check(trained.size() == 1 && trained.get(0).displayName().equals("Rafael Costa"), "registry lists the trained driver: " + trained);
         GymRunner.Run run = GymRunner.solo(trained.get(0), TrackLibrary.load("harbor-loop"), 1, 1);
         check(run.subject().finished(), "trained driver finishes: " + run.subject().summaryLine());
 
@@ -79,12 +79,14 @@ public final class TrainTests {
             Properties legacyVariant = new Properties();
             legacyVariant.load(new StringReader(meta));
             legacyVariant.setProperty("persona", "aggressive-astra-6");
+            legacyVariant.setProperty("model", "gpt-6-astra");
             legacyVariant.setProperty("displayName", "Blaze (astra-6)");
             try (var writer = Files.newBufferedWriter(bestMeta, StandardCharsets.UTF_8)) {
                 legacyVariant.store(writer, null);
             }
             DriverEntry variant = DriverRegistry.loadBest(bestMeta.getParent());
-            check(variant != null && variant.displayName().equals("Ember (Astra 6)"), "legacy variant gets a distinct racer label");
+            check(variant != null && variant.displayName().equals("Maya Brooks")
+                    && variant.model().equals("Astra 6") && variant.style().equals("Late braking"), "legacy variant gets a distinct racer label");
         } finally {
             Files.writeString(bestMeta, meta, StandardCharsets.UTF_8);
         }

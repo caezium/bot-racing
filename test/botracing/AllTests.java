@@ -1,6 +1,5 @@
 package botracing;
 
-import botracing.game.GuideTests;
 import botracing.game.SpectatorTests;
 import botracing.train.TrainTests;
 
@@ -41,7 +40,10 @@ public final class AllTests {
                 new Test("train: mock model end to end keeps the best validated version", TrainTests::mockTrainingLoop),
                 new Test("train: API key never leaks; Responses JSON parsing", TrainTests::keySafetyAndParsing),
                 new Test("ui: render title, setup, race and results to build/ui", UiTests::renderScreens),
-                new Test("racing-line: slow approach previews the bend and a faster car sees earlier braking", GuideTests::brakingPreview),
+                new Test("ui: live standings include model and driving style", UiTests::driverLabels),
+                new Test("ui: full grid, selection limit, rival sensors and results", UiTests::fullGrid),
+                new Test("telemetry: real observations and next-tick commands", SpectatorTests::telemetry),
+                new Test("telemetry: road samples and rival brackets follow the camera", SpectatorTests::sensorMarkers),
                 new Test("spectate: park the player, follow each rival, and return to driving", SpectatorTests::followIndividualRivals));
         List<String> failures = new ArrayList<>();
         int run = 0;

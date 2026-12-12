@@ -21,6 +21,11 @@ public final class DriverSlot {
         private long maxDecideNanos;
         private long initNanos;
         private int decisions;
+        private Observation lastObservation;
+        private Controls lastDecision;
+
+        public Observation lastObservation() { return lastObservation; }
+        public Controls lastDecision() { return lastDecision; }
 
         public DriverSlot(Driver driver, String name, TimeBudget budget) {
                 this.driver = driver;
@@ -78,6 +83,9 @@ public final class DriverSlot {
                                 return null;
                         }
                 }
+                // Keep the validated input and output together. Physics applies this command one tick later.
+                lastObservation = obs;
+                lastDecision = c;
                 return c;
         }
 

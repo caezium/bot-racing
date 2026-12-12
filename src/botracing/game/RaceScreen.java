@@ -1,18 +1,16 @@
 package botracing.game;
 
-import botracing.drivers.RacingLine;
-
 import botracing.api.Driver;
 import botracing.drivers.DriverEntry;
 import botracing.gym.RunResult;
 import botracing.sim.Car;
-import botracing.sim.CarPhysics;
 import botracing.sim.Race;
 import botracing.sim.RaceConfig;
 import botracing.sim.TrackLibrary;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
@@ -34,14 +32,15 @@ public final class RaceScreen implements Screen {
         private final double[] prevX, prevY, prevH;
         private double accumulator;
         private boolean paused;
+        private boolean telemetry;
+
+        boolean telemetryVisible() { return telemetry; }
         private int playerFinishedTick = -1;
         private int lastResetTick = -1000;
         private double camX, camY;
 
         private double camAngle;
 
-        private final RacingLine guide;
-        private int guideIndex = -1;
         // A negative index means the player has the camera.
         private int watchedCar = -1;
 
@@ -60,7 +59,6 @@ public final class RaceScreen implements Screen {
                 playerIndex = entrants.size() - 1;
                 race = new Race(TrackLibrary.load(setup.trackId()), RaceConfig.game(setup.laps(), 1), entrants);
                 renderer = new TrackRenderer(race.track());
-                guide = new RacingLine(race.track().toInfo(setup.laps()));
                 int n = entrants.size();
                 prevX = new double[n];
                 prevY = new double[n];
@@ -126,7 +124,6 @@ public final class RaceScreen implements Screen {
                 Car car = cameraCar();
                 camX = car.x();
                 camY = car.y();
-                guideIndex = -1;
         }
 
         private void toggleSpectate() {
@@ -155,8 +152,8 @@ public final class RaceScreen implements Screen {
                         }
                         case KeyEvent.VK_Q -> { if (paused) app.showSetup(); }
                         case KeyEvent.VK_C -> app.toggleCamera();
-                        case KeyEvent.VK_L -> app.toggleRacingLine();
                         case KeyEvent.VK_V -> toggleSpectate();
+                        case KeyEvent.VK_F3, KeyEvent.VK_T -> telemetry = !telemetry;
                         case KeyEvent.VK_OPEN_BRACKET -> switchRival(-1);
                         case KeyEvent.VK_CLOSE_BRACKET -> switchRival(1);
                         case KeyEvent.VK_ENTER -> {
@@ -205,7 +202,11 @@ public final class RaceScreen implements Screen {
                 g.translate(ox, oy);
                 g.scale(scale, scale);
                 g.translate(-renderer.minX(), -renderer.minY());
-                if (app.racingLine()) paintRacingLine(g, me.speed(), px, py);
+                var slot = race.slot(cameraIndex);
+                var observation = slot.lastObservation();
+                boolean showData = telemetry && me.isActive() && observation != null
+                                && observation.tick() == race.tick() - 1;
+                if (showData) TelemetryOverlay.paintSensors(g, observation);
                 for (Car c : race.cars()) {
                         int i = c.index();
                         double cx = lerp(prevX[i], c.x(), alpha), cy = lerp(prevY[i], c.y(), alpha);
@@ -215,75 +216,37 @@ public final class RaceScreen implements Screen {
                 }
                 g.setTransform(old);
 
-                g.setFont(Palette.font(12, true));
-                for (Car c : race.cars()) {
-                        if (c.index() == playerIndex || c.status() == Car.Status.DISQUALIFIED) continue;
-                        java.awt.geom.Point2D tag = view.transform(new java.awt.geom.Point2D.Double(
-                                        ox + (lerp(prevX[c.index()], c.x(), alpha) - renderer.minX()) * scale,
-                                        oy + (lerp(prevY[c.index()], c.y(), alpha) - renderer.minY()) * scale), null);
-                        int sx = (int) Math.round(tag.getX()), sy = (int) Math.round(tag.getY());
-                        String label = shortName(c.name());
-                        int tw = g.getFontMetrics().stringWidth(label);
-                        g.setColor(new Color(24, 28, 34, 150));
-                        g.fillRoundRect(sx - tw / 2 - 5, sy - 34, tw + 10, 17, 8, 8);
-                        g.setColor(Color.WHITE);
-                        g.drawString(label, sx - tw / 2, sy - 21);
-                }
+                if (!showData) paintNames(g, view, ox, oy, alpha);
                 paintHud(g, w, h, me);
+                if (showData) TelemetryOverlay.panel(g, h, me.name(), observation, slot.lastDecision());
         }
 
-        private static final double GUIDE_AHEAD = 140;
-        private static final double GUIDE_WARNING_SECONDS = 0.7;
-        private static final Color GUIDE_GO = new Color(70, 200, 95), GUIDE_EASE = new Color(245, 200, 60),
-                        GUIDE_BRAKE = new Color(235, 70, 60);
-
-        void paintRacingLine(Graphics2D g, double speed, double px, double py) {
-                guideIndex = guide.nearest(px, py, guideIndex);
-                Color[] forecast = guideForecast(speed);
-                java.awt.Stroke oldStroke = g.getStroke();
-                g.setStroke(new java.awt.BasicStroke(1.3f, java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_ROUND));
-                for (int k = 0; k < forecast.length; k++) {
-                        int i = guideIndex + k;
-                        Color base = forecast[k];
-                        int alpha = (int) (200 * (1 - 0.7 * k / (double) forecast.length));
-                        g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), alpha));
-                        g.draw(new java.awt.geom.Line2D.Double(guide.x(i), guide.y(i), guide.x(i + 1), guide.y(i + 1)));
+        private void paintNames(Graphics2D g, AffineTransform view, int ox, int oy, double alpha) {
+                double scale = TrackRenderer.SCALE;
+                g.setFont(Palette.font(12, true));
+                List<Rectangle> occupied = new ArrayList<>();
+                for (Car car : race.cars()) {
+                        int i = car.index();
+                        var centre = view.transform(new java.awt.geom.Point2D.Double(
+                                        ox + (lerp(prevX[i], car.x(), alpha) - renderer.minX()) * scale,
+                                        oy + (lerp(prevY[i], car.y(), alpha) - renderer.minY()) * scale), null);
+                        occupied.add(new Rectangle((int) Math.round(centre.getX()) - 16,
+                                        (int) Math.round(centre.getY()) - 16, 32, 32));
                 }
-                g.setStroke(oldStroke);
-        }
-
-        private Color[] guideForecast(double speed) {
-                double spacing = guide.spacing();
-                Color[] forecast = new Color[(int) (GUIDE_AHEAD / spacing)];
-                double speedSquared = speed * speed;
-                double twoDistance = 2 * spacing;
-                for (int k = 0; k < forecast.length; k++) {
-                        double target = guide.speed(guideIndex + k + 1);
-                        double targetSquared = target * target;
-                        double resistance = CarPhysics.DRAG * speedSquared + CarPhysics.ROLLING;
-
-                        // Forecast the next speed before deciding which colour to show.
-                        double coast = Math.max(0, speedSquared - twoDistance * resistance);
-                        double accelerate = Math.max(0, speedSquared + twoDistance * (CarPhysics.ENGINE - resistance));
-                        if (coast > targetSquared) {
-                                forecast[k] = GUIDE_BRAKE;
-                                if (k > 0 && forecast[k - 1] != GUIDE_BRAKE) {
-                                        int warning = (int) Math.ceil(Math.sqrt(speedSquared) * GUIDE_WARNING_SECONDS / spacing);
-                                        // Put an amber warning before the first red segment.
-                                        for (int j = k - 1; j >= Math.max(0, k - warning) && forecast[j] != GUIDE_BRAKE; j--) {
-                                                forecast[j] = GUIDE_EASE;
-                                        }
-                                }
-                                speedSquared = Math.max(targetSquared, speedSquared - twoDistance * RacingLine.PLAN_BRAKE);
-                        } else if (accelerate > targetSquared) {
-                                forecast[k] = GUIDE_EASE;
-                                speedSquared = targetSquared;
-                        } else {
-                                forecast[k] = GUIDE_GO;
-                                speedSquared = accelerate;
-                        }
+                // In a close pack the standings still identify cars whose tags would obscure a rival.
+                for (Car car : race.cars()) {
+                        if (car.index() == playerIndex || car.status() == Car.Status.DISQUALIFIED) continue;
+                        Rectangle body = occupied.get(car.index());
+                        String label = car.name().substring(car.name().lastIndexOf(' ') + 1);
+                        int width = g.getFontMetrics().stringWidth(label) + 10;
+                        Rectangle tag = new Rectangle(body.x + 16 - width / 2, body.y - 19, width, 17);
+                        if (occupied.stream().anyMatch(tag::intersects)) continue;
+                        occupied.add(tag);
+                        g.setColor(new Color(24, 28, 34, 180));
+                        g.fillRoundRect(tag.x, tag.y, width, tag.height, 8, 8);
+                        g.setColor(Color.WHITE);
+                        g.drawString(label, tag.x + 5, tag.y + 13);
                 }
-                return forecast;
         }
 
         private void paintHud(Graphics2D g, int w, int h, Car me) {
@@ -299,7 +262,8 @@ public final class RaceScreen implements Screen {
                 g.setColor(Palette.MUTED);
                 g.drawString("/ " + cars, 30 + g.getFontMetrics(Palette.font(34, true)).stringWidth("P" + position) + 6, 58);
                 g.setColor(Palette.TEXT);
-                g.drawString("LAP " + lap + " / " + setup.laps(), 130, 52);
+                g.setFont(Palette.font(14, false));
+                g.drawString("LAP " + lap + " / " + setup.laps(), 147, 55);
                 g.setFont(Palette.font(20, true));
                 double raceTime = me.status() == Car.Status.FINISHED
                                 ? (me.finishTick() - Race.COUNTDOWN_TICKS) / Race.TICKS_PER_SECOND : race.raceSeconds();
@@ -324,29 +288,7 @@ public final class RaceScreen implements Screen {
                 g.setColor(Palette.ACCENT);
                 g.fillRoundRect(30, h - 36, (int) Math.round(200 * me.boostEnergy()), 8, 8, 8);
 
-                int rows = race.standings().size();
-                int bx = w - 246;
-                g.setColor(Palette.PANEL);
-                g.fillRoundRect(bx, 16, 230, 18 + rows * 22, 14, 14);
-                g.setFont(Palette.font(13, false));
-                for (int i = 0; i < rows; i++) {
-                        Car c = race.standings().get(i);
-                        int y = 38 + i * 22;
-                        g.setColor(colors.get(c.index()));
-                        g.fillOval(bx + 30, y - 10, 10, 10);
-                        g.setColor(c.index() == me.index() ? Palette.TEXT : Palette.MUTED);
-                        g.drawString((i + 1) + "", bx + 12, y);
-                        String status = switch (c.status()) {
-                                case FINISHED -> "  done";
-                                case RETIRED -> "  out";
-                                case DISQUALIFIED -> "  DSQ";
-                                default -> "";
-                        };
-                        if (watchedCar >= 0 && c.index() == playerIndex && c.status() == Car.Status.RUNNING) {
-                                status = "  parked";
-                        }
-                        g.drawString(shortName(c.name()) + status, bx + 48, y);
-                }
+                paintStandings(g, w, h, me);
 
                 int mw = 200, mh = 150, mx = w - mw - 16, my = h - mh - 16;
                 g.setColor(Palette.PANEL);
@@ -375,22 +317,79 @@ public final class RaceScreen implements Screen {
                 }
                 if (paused) {
                         big = "PAUSED";
-                        small = "Esc resume    Enter restart    Q quit to setup    C camera    L racing line";
+                        small = "Esc resume    Enter restart    Q setup    C camera    F3 / T telemetry";
                 }
                 if (big != null) centre(g, w, h, big, small);
                 if (watchedCar >= 0) {
-                        String hint = "Watching " + shortName(me.name()) + "    [ / ] switch    V drive";
-                        g.setFont(Palette.font(15, true));
-                        int width = g.getFontMetrics().stringWidth(hint);
-                        g.setColor(Palette.PANEL);
-                        g.fillRoundRect((w - width) / 2 - 12, h - 50, width + 24, 32, 10, 10);
-                        g.setColor(Palette.TEXT);
-                        g.drawString(hint, (w - width) / 2, h - 29);
+                        paintSpectatorHint(g, w, h, setup.rivals().get(watchedCar));
                 } else if (race.started() && !paused && me.status() == Car.Status.RUNNING && !me.onRoad()) {
                         g.setFont(Palette.font(14, false));
                         g.setColor(Palette.TEXT);
                         String hint = "Off track: R resets you onto the road";
                         g.drawString(hint, (w - g.getFontMetrics().stringWidth(hint)) / 2, h - 30);
+                }
+        }
+
+        private void paintStandings(Graphics2D g, int w, int h, Car me) {
+                int rows = race.standings().size();
+                // Reserve the minimap's height even when the grid fills all twelve slots.
+                int rowHeight = Math.min(40, (h - 210) / rows);
+                int width = 268, x = w - width - 16;
+                g.setColor(new Color(21, 26, 33, 231));
+                g.fillRoundRect(x, 16, width, 12 + rows * rowHeight, 14, 14);
+                for (int i = 0; i < rows; i++) {
+                        Car car = race.standings().get(i);
+                        int y = 22 + i * rowHeight + rowHeight / 2;
+                        Color colour = colors.get(car.index());
+                        if (car == me) {
+                                g.setColor(new Color(255, 255, 255, 21));
+                                g.fillRoundRect(x + 5, y - rowHeight / 2, width - 10, rowHeight, 9, 9);
+                        }
+                        g.setColor(colour);
+                        g.fillRoundRect(x + 33, y - 10, 4, 21, 4, 4);
+                        g.setFont(Palette.font(13, true));
+                        g.setColor(Palette.TEXT);
+                        String rank = Integer.toString(i + 1);
+                        g.drawString(rank, x + 26 - g.getFontMetrics().stringWidth(rank), y + 5);
+                        g.setFont(Palette.font(rowHeight < 36 ? 13 : 14, true));
+                        g.drawString(car.name(), x + 46, y - 2);
+                        String status = switch (car.status()) {
+                                case FINISHED -> "Done";
+                                case RETIRED -> "Out";
+                                case DISQUALIFIED -> "DSQ";
+                                case RUNNING -> !car.isActive() ? "Parked" : "";
+                        };
+                        g.setFont(Palette.font(12, false));
+                        g.setColor(Palette.MUTED);
+                        g.drawString(status, x + width - 14 - g.getFontMetrics().stringWidth(status), y - 2);
+                        String detail = "Player";
+                        if (car.index() != playerIndex) {
+                                DriverEntry driver = setup.rivals().get(car.index());
+                                detail = driver.model() + "  ·  " + driver.style();
+                        }
+                        g.setColor(car == me ? Palette.TEXT : new Color(191, 201, 211));
+                        g.drawString(detail, x + 46, y + 12);
+                }
+        }
+
+        private static void paintSpectatorHint(Graphics2D g, int w, int h, DriverEntry driver) {
+                String info = driver.displayName() + "   ·   " + driver.model() + "   ·   " + driver.style();
+                String keys = "[ / ] switch    V drive";
+                g.setFont(Palette.font(14, true));
+                var metrics = g.getFontMetrics();
+                String line = info + "      " + keys;
+                // Keep the controls between the speed panel and minimap at the smallest window size.
+                boolean wrap = metrics.stringWidth(line) + 24 > w - 494;
+                if (wrap) line = info;
+                int width = metrics.stringWidth(line);
+                int top = h - (wrap ? 70 : 50);
+                g.setColor(Palette.PANEL);
+                g.fillRoundRect((w - width) / 2 - 12, top, width + 24, h - top - 18, 10, 10);
+                g.setColor(Palette.TEXT);
+                g.drawString(line, (w - width) / 2, top + 21);
+                if (wrap) {
+                        g.setColor(Palette.MUTED);
+                        g.drawString(keys, (w - metrics.stringWidth(keys)) / 2, top + 41);
                 }
         }
 
@@ -408,14 +407,6 @@ public final class RaceScreen implements Screen {
                         g.setFont(Palette.font(16, false));
                         g.drawString(small, (w - sw) / 2, h / 2 - 35);
                 }
-        }
-
-        static String shortName(String name) {
-                return switch (name) {
-                        case "Ace (racing line)" -> "Ace";
-                        case "Cruiser (centerline)" -> "Cruiser";
-                        default -> name;
-                };
         }
 
         private static double lerp(double a, double b, double t) { return a + (b - a) * t; }

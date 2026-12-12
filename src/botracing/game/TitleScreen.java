@@ -44,16 +44,17 @@ public final class TitleScreen implements Screen {
                         "Up / W   throttle          Down / S   brake, reverse",
                         "Left / Right or A / D   steer          Space   boost",
                         "R   reset onto the track          Esc   pause",
-                        "V   spectate          [ / ]   switch rival"
+                        "V   spectate          [ / ]   switch rival",
+                        "F3 / T   show sensors and driver controls"
                 };
                 for (int i = 0; i < lines.length; i++) g.drawString(lines[i], x, h / 2 + 10 + i * 28);
 
                 int trained = 0;
                 for (DriverEntry e : app.available()) if (e.kind() == DriverEntry.Kind.TRAINED) trained++;
-                g.drawString(app.available().size() + " rivals available (" + trained + " trained)", x, h / 2 + 132);
+                g.drawString(app.available().size() + " rivals available (" + trained + " trained)", x, h / 2 + 155);
 
                 g.setColor(Palette.TEXT);
                 g.setFont(Palette.font(22, true));
-                g.drawString("Press Enter", x, h / 2 + 180);
+                g.drawString("Press Enter", x, h / 2 + 199);
         }
 }

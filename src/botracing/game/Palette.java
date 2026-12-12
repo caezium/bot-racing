@@ -21,7 +21,8 @@ public final class Palette {
         public static final Color PLAYER = new Color(255, 122, 69);
         private static final Color[] RIVALS = {
                 new Color(74, 144, 226), new Color(126, 87, 194), new Color(46, 170, 140),
-                new Color(240, 196, 64), new Color(226, 84, 124), new Color(120, 130, 140), new Color(90, 200, 230)
+                new Color(240, 196, 64), new Color(226, 84, 124), new Color(120, 130, 140), new Color(90, 200, 230),
+                new Color(206, 48, 52), new Color(238, 240, 246), new Color(112, 203, 65), new Color(232, 137, 235)
         };
 
         public static Color rival(int i) {

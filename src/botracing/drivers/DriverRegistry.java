@@ -19,18 +19,51 @@ import java.util.Properties;
 
 public final class DriverRegistry {
         private static final Map<String, String> RIVAL_NAMES = Map.ofEntries(
-                        Map.entry("smooth-astra-6", "Vesper (Astra 6)"),
-                        Map.entry("aggressive-astra-6", "Ember (Astra 6)"),
-                        Map.entry("defender-astra-6", "Rampart (Astra 6)"),
-                        Map.entry("rookie-astra-6", "Milo (Astra 6)"),
-                        Map.entry("smooth-sol-6-1", "Glide (Sol 6.1)"),
-                        Map.entry("aggressive-sol-6-1", "Sparks (Sol 6.1)"),
-                        Map.entry("defender-sol-6-1", "Anchor (Sol 6.1)"),
-                        Map.entry("rookie-sol-6-1", "Scout (Sol 6.1)"),
-                        Map.entry("smooth-astra-6-2", "Lyra (Astra 6.2)"),
-                        Map.entry("aggressive-astra-6-2", "Comet (Astra 6.2)"),
-                        Map.entry("defender-astra-6-2", "Aegis (Astra 6.2)"),
-                        Map.entry("rookie-astra-6-2", "Pebble (Astra 6.2)"));
+                        Map.entry("aggressive", "Rafael Costa"),
+                        Map.entry("aggressive-astra-6", "Maya Brooks"),
+                        Map.entry("aggressive-astra-6-2", "Theo Vidal"),
+                        Map.entry("aggressive-sol-6-1", "Kai Tanaka"),
+                        Map.entry("defender", "Jonas Weber"),
+                        Map.entry("defender-astra-6", "Nina Park"),
+                        Map.entry("defender-astra-6-2", "Marco Silva"),
+                        Map.entry("defender-sol-6-1", "Elena Ruiz"),
+                        Map.entry("rookie", "Finn Adler"),
+                        Map.entry("rookie-astra-6", "Hana Mori"),
+                        Map.entry("rookie-astra-6-2", "Oliver Chan"),
+                        Map.entry("rookie-sol-6-1", "Amir Rahman"),
+                        Map.entry("smooth", "Sofia Rossi"),
+                        Map.entry("smooth-astra-6", "Max Keller"),
+                        Map.entry("smooth-astra-6-2", "Clara Laurent"),
+                        Map.entry("smooth-sol-6-1", "Daniel Kim"),
+                        Map.entry("nova-gemini-4-hydrogen-high", "Ana Duarte"),
+                        Map.entry("orbit-gemini-4-neon-low", "Felix Bauer"),
+                        Map.entry("pulse-gemini-4-carbon-low", "Rina Sato"),
+                        Map.entry("vector-astra-6-3", "Luca Moretti"));
+
+        private static String modelLabel(String model) {
+                return switch (model) {
+                        case "gpt-6-astra" -> "Astra 6";
+                        case "gpt-6.2-astra" -> "Astra 6.2";
+                        case "gpt-6.3-astra" -> "Astra 6.3";
+                        case "gpt-6.1-sol" -> "Sol 6.1";
+                        case "gpt-6.2-sol" -> "Sol 6.2";
+                        case "gemini-4-neon-low" -> "Gemini 4 Neon";
+                        case "gemini-4-carbon-low" -> "Gemini 4 Carbon";
+                        case "gemini-4-hydrogen-high" -> "Gemini 4 Hydrogen";
+                        default -> model;
+                };
+        }
+
+        private static String style(String id) {
+                return switch (id.split("-", 2)[0]) {
+                        case "aggressive", "pulse" -> "Late braking";
+                        case "defender", "nova" -> "Defensive";
+                        case "smooth", "orbit" -> "Smooth";
+                        case "rookie" -> "Cautious";
+                        case "vector", "oscar", "lena" -> "All-rounder";
+                        default -> "—";
+                };
+        }
 
         private DriverRegistry() {}
 
@@ -57,10 +90,10 @@ public final class DriverRegistry {
 
         public static List<DriverEntry> baselines() {
                 return List.of(
-                                new DriverEntry("racing-line", "Ace (racing line)", "Claude-written baseline with a planned racing line",
-                                                DriverEntry.Kind.BASELINE, RacingLineDriver::new),
-                                new DriverEntry("centerline", "Cruiser (centerline)", "Claude-written baseline that follows the centerline",
-                                                DriverEntry.Kind.BASELINE, CenterlineDriver::new));
+                                new DriverEntry("racing-line", "Alex Nolan", "Claude-written baseline with a planned racing line",
+                                                DriverEntry.Kind.BASELINE, RacingLineDriver::new, "Claude", "Planned"),
+                                new DriverEntry("centerline", "Emma Chen", "Claude-written baseline that follows the centerline",
+                                                DriverEntry.Kind.BASELINE, CenterlineDriver::new, "Claude", "Centreline"));
         }
 
         public static List<DriverEntry> all() {
@@ -105,7 +138,8 @@ public final class DriverRegistry {
                         String training = model + ", round " + meta.getProperty("round", "?");
                         String summary = meta.getProperty("summary");
                         String description = summary == null ? training : summary + " [" + training + "]";
-                        return new DriverEntry(id, name, description, DriverEntry.Kind.TRAINED, compiled::newInstance);
+                        return new DriverEntry(id, name, description, DriverEntry.Kind.TRAINED, compiled::newInstance,
+                                        modelLabel(model), style(id));
                 } catch (IOException | RuntimeException e) {
                         return null;
                 }

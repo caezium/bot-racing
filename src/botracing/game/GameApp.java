@@ -26,7 +26,6 @@ public final class GameApp extends JPanel {
 
         private CameraMode cameraMode = CameraMode.FIXED;
 
-        private boolean racingLine;
         private final Timer timer;
         private long lastFrame;
 
@@ -123,8 +122,6 @@ public final class GameApp extends JPanel {
         public CameraMode cameraMode() { return cameraMode; }
 
         public void toggleCamera() { cameraMode = cameraMode.next(); }
-        public boolean racingLine() { return racingLine; }
 
-        public void toggleRacingLine() { racingLine = !racingLine; }
         void rememberSetup(RaceSetup setup) { lastSetup = setup; }
 }

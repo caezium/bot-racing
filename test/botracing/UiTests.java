@@ -27,6 +27,61 @@ import java.util.List;
 final class UiTests {
     private UiTests() {}
 
+    private static int[] standings(String model, String style) {
+        var rival = new DriverEntry("test", "Test Racer", "", DriverEntry.Kind.CUSTOM,
+                CenterlineDriver::new, model, style);
+        var app = new GameApp(List.of(rival));
+        app.startRace(new GameApp.RaceSetup("harbor-loop", List.of(rival), 1));
+        return app.screenshot(960, 610).getRGB(676, 16, 268, 92, null, 0, 268);
+    }
+
+    static void driverLabels() {
+        int[] original = standings("Astra 6.3", "All-rounder");
+        Check.that(!java.util.Arrays.equals(original, standings("Gemini 4 Carbon", "All-rounder")),
+                "model is visible without spectator mode");
+        Check.that(!java.util.Arrays.equals(original, standings("Astra 6.3", "Defensive")),
+                "driving style is visible without spectator mode");
+    }
+
+    static void fullGrid() {
+        var rivals = new ArrayList<DriverEntry>();
+        var colours = new java.util.HashSet<java.awt.Color>();
+        colours.add(botracing.game.Palette.PLAYER);
+        for (int i = 0; i < 12; i++) {
+            rivals.add(new DriverEntry("test-" + i, "Test Driver " + i, "", DriverEntry.Kind.CUSTOM, CenterlineDriver::new));
+            if (i < 11) Check.that(colours.add(botracing.game.Palette.rival(i)), "distinct colour for each rival");
+        }
+        GameApp app = new GameApp(rivals);
+        app.showSetup();
+        for (int i = 0; i < 7; i++) {
+            app.screen().keyPressed(KeyEvent.VK_UP);
+            app.screen().keyPressed(KeyEvent.VK_SPACE);
+        }
+        for (int i = 0; i < 7; i++) app.screen().keyPressed(KeyEvent.VK_EQUALS);
+        app.screenshot(960, 610);
+        app.screen().keyPressed(KeyEvent.VK_ENTER);
+        RaceScreen screen = (RaceScreen) app.screen();
+        Check.equal(12, screen.race().cars().size(), "selection stops at 11 rivals plus the player");
+        Check.equal("Test Driver 1", screen.race().cars().get(0).name(), "twelfth selection rejected");
+        screen.advanceTicks(Race.COUNTDOWN_TICKS + 5);
+        Check.equal(7, screen.race().slot(0).lastObservation().otherCount(), "sensors still see seven nearest rivals");
+        screen.keyPressed(KeyEvent.VK_V);
+        screen.keyPressed(KeyEvent.VK_OPEN_BRACKET);
+        screen.keyPressed(KeyEvent.VK_T);
+        app.screenshot(960, 610);
+        screen.advanceTicks(74000);
+        Check.that(app.screen() instanceof ResultsScreen, "full grid race ends");
+        Check.equal(12, ((ResultsScreen) app.screen()).results().size(), "all positions listed");
+        var first = app.screenshot(960, 610);
+        for (int i = 0; i < 12; i++) app.screen().keyPressed(KeyEvent.VK_RIGHT);
+        var last = app.screenshot(960, 610);
+        Check.that(!java.util.Arrays.equals(first.getRGB(510, 140, 440, 30, null, 0, 440),
+                last.getRGB(510, 140, 440, 30, null, 0, 440)), "lap headings change when scrolling");
+        app.screen().keyPressed(KeyEvent.VK_S);
+        app.screen().keyPressed(KeyEvent.VK_ENTER);
+        Check.equal(11, app.lastSetup().rivals().size(), "full selection survives returning to setup");
+    }
+
     static void renderScreens() throws Exception {
         Path out = Path.of("build/ui");
         Files.createDirectories(out);
@@ -67,11 +122,6 @@ final class UiTests {
         Check.that(app.cameraMode() == botracing.game.CameraMode.FOLLOW, "C switches to the follow camera");
         for (int i = 0; i < 40; i++) app.screenshot(w, h);   // let the eased rotation settle
         ImageIO.write(app.screenshot(w, h), "png", out.resolve("race-follow-camera.png").toFile());
-        Check.that(!app.racingLine(), "racing line starts hidden");
-        keyboardRace.keyPressed(KeyEvent.VK_L);
-        Check.that(app.racingLine(), "L shows the racing line");
-        ImageIO.write(app.screenshot(w, h), "png", out.resolve("race-racing-line.png").toFile());
-        keyboardRace.keyPressed(KeyEvent.VK_L);
         keyboardRace.keyPressed(KeyEvent.VK_ESCAPE);
         ImageIO.write(app.screenshot(w, h), "png", out.resolve("race-paused.png").toFile());
         keyboardRace.keyPressed(KeyEvent.VK_ESCAPE);

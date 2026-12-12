@@ -2,5 +2,7 @@
 /dist/
 .DS_Store
 *.log
-# Compiled copies inside training history are rebuildable; best/classes is kept so the game can load it.
-/drivers/*/history/*/classes/
+# Keep accepted drivers loadable while excluding local training inputs and reports.
+/drivers/*/history/
+/drivers/*/log.md
+/drivers/*/best/report.txt
