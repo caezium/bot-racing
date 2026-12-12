@@ -1,6 +1,6 @@
 # Bot Racing
 
-A 2D top-down Java 17 racing game where you drive against AI-written rival programs. Different AI models write and revise their own Java `Driver` classes before the race, and you can either race them yourself or spectate how each model drives.
+I built Bot Racing for my **AP Computer Science A (AP CSA)** project. It’s a top-down Java 17 racing game where you drive against AI-written rival programs. Different AI models write and revise their own Java `Driver` classes before the race, and you can either race them yourself or spectate how each model drives.
 
 Built with standard Java 17 only (no external libraries): Swing / Java2D for the UI, `javax.tools` to compile generated drivers, and `java.net.http` for the optional training loop. The game itself runs **100% offline**.
 
