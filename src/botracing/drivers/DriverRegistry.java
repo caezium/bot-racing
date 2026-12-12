@@ -60,7 +60,7 @@ public final class DriverRegistry {
                         case "defender", "nova" -> "Defensive";
                         case "smooth", "orbit" -> "Smooth";
                         case "rookie" -> "Cautious";
-                        case "vector", "oscar", "lena" -> "All-rounder";
+                        case "allrounder", "vector", "oscar", "lena" -> "All-rounder";
                         default -> "—";
                 };
         }

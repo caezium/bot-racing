@@ -4,6 +4,10 @@ A 2D top-down Java 17 racing game where you drive against AI-written rival progr
 
 Built with standard Java 17 only (no external libraries): Swing / Java2D for the UI, `javax.tools` to compile generated drivers, and `java.net.http` for the optional training loop. The game itself runs **100% offline**.
 
+[Watch the 12-car race (MP4, 53 seconds, 6.9 MB)](media/bot-racing.mp4) · Follow Luca Moretti (Astra 6.3) for a full lap of Quarry Hairpins, with a look at his sensors and controls mid-race.
+
+[![Luca Moretti and Elias Hart side by side on the run to the finish at Quarry Hairpins](media/race.png)](media/bot-racing.mp4)
+
 ## How to Play
 
 - **macOS:** With Java 17 installed, double-click `Play Bot Racing.command`.
@@ -13,7 +17,7 @@ Built with standard Java 17 only (no external libraries): Swing / Java2D for the
 ### Setup Screen
 - **Enter** — open setup from the title screen / start the race
 - **Left / Right** — choose one of the 3 circuits (`Harbor Loop`, `Pine Esses`, `Quarry Hairpins`)
-- **Up / Down** — scroll through all 24 rivals
+- **Up / Down** — scroll through all 26 rivals
 - **Space** — select or deselect up to 11 rivals for a 12-car grid
 - **`-` / `+`** — set lap count (1 to 10 laps)
 
@@ -33,16 +37,21 @@ Built with standard Java 17 only (no external libraries): Swing / Java2D for the
 | Results: `Enter` / `S` / `Esc` | Race again / back to setup / title screen |
 | Results: Left / Right | Scroll through lap times when the full race doesn’t fit. |
 
-## The 24 Rivals
+![Luca’s nine distance rays, road samples, nearby rivals and control inputs](media/telemetry.png)
+
+The yellow ray reaches the road edge 44 metres ahead of Luca. The orange brackets mark nearby cars, and the panel on the left shows his steering and pedal inputs for the next tick.
+
+## The 26 Rivals
 
 Every racer — including the human player (`KeyboardDriver`) — implements the exact same `Driver` interface:
 
 - **2 Reference Drivers (written by Claude):**
   - **Alex Nolan** (`RacingLineDriver`) — plans and follows a speed-limited racing line.
   - **Emma Chen** (`CenterlineDriver`) — follows the track centerline at a steady pace.
-- **22 AI-Trained Rivals (written and revised by 5 GPT models and 3 Gemini models):**
+- **24 AI-Trained Rivals (written and revised by 5 GPT models and 3 Gemini models):**
   - **Ana Duarte** (Gemini 4 Hydrogen) defends the inside of corners, **Felix Bauer** (Gemini 4 Neon) favours smooth steering, and **Rina Sato** (Gemini 4 Carbon) brakes late and looks for places to pass.
   - **Lena Vogt** (Gemini 4 Neon) and **Oscar Bennett** (Gemini 4 Carbon) are all-rounders trained to balance corner speed, overtaking and clean finishes.
+  - **Iris Navarro** (GPT-6 Astra) and **Elias Hart** (GPT-6.2 Astra) are all-rounders who use side rays to check for space before overtaking.
   - **Luca Moretti** (GPT-6.3 Astra) uses side rays to check passing room and predicts rival positions 0.24 seconds ahead.
   - 4 personas (**Smooth**, **Aggressive**, **Defender**, **Rookie**) trained across **GPT-6.2 Astra**, **GPT-6.2 Sol**, **GPT-6.1 Sol**, and **GPT-6 Astra**, each with their name, model and driving style shown in setup and the live standings.
 
@@ -86,5 +95,5 @@ src/botracing/gym        Gym, GymRunner, ValidationGate, Telemetry, Feedback
 src/botracing/train      Trainer, Persona, PromptBuilder, OpenAIResponsesClient, MockModelClient
 src/botracing/game       Main, GameApp, Title/Setup/Race/Results screens, TrackRenderer, KeyboardDriver
 resources/               tracks/*.track, driver-guide.md
-drivers/                 22 validated AI-written rival programs and compiled classes
+drivers/                 24 validated AI-written rival programs and compiled classes
 ```
